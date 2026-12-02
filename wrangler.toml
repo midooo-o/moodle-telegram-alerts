@@ -1,0 +1,39 @@
+name = "moodle-alerts"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+# How often to check Moodle (UTC cron). Every 15 minutes is a good balance;
+# please don't go below that, so your university's server isn't overloaded.
+[triggers]
+crons = ["*/15 * * * *"]
+
+# Where the last seen grades and announcements are kept.
+# Create it with:  npx wrangler kv namespace create STATE
+# then paste the id it prints here.
+[[kv_namespaces]]
+binding = "STATE"
+id = "PUT_YOUR_KV_ID_HERE"
+
+[vars]
+# Your university's Moodle address (no trailing slash).
+MOODLE_URL = "https://moodle.zewailcity.edu.eg"
+
+# Grade items whose name contains any of these words are ignored (comma separated).
+IGNORE_ITEMS = "attendance,حضور,غياب"
+
+# Course codes to ignore completely, e.g. "ENGL004,PHYS101". Empty = watch all current courses.
+IGNORE_COURSES = ""
+
+# Turn parts on or off ("true" / "false").
+WATCH_GRADES = "true"
+WATCH_ANNOUNCEMENTS = "true"
+WATCH_NOTIFICATIONS = "true"
+
+# Secrets — never put these in this file. Set each one with: npx wrangler secret put <NAME>
+#   MOODLE_TOKEN        your Moodle mobile app token
+#   TELEGRAM_BOT_TOKEN  from @BotFather
+#   TELEGRAM_CHAT_ID    your chat id with the bot
+#   RUN_KEY             a random password of letters and numbers (16+ characters)
+
+[observability]
+enabled = true
