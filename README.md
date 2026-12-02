@@ -19,22 +19,6 @@ Phase-2 Submission
 Open grades →
 ```
 
-```
-📋 Grades · DSAI307
-Statistical Inference
-
-Item                   Score    %
-─────────────────────────────────
-Quiz 1 total          4.00/5  80%
-Midterm Grades      11.50/30  38%
-
-⏳ Not graded yet
-• Assignment 1
-• Assignment 2
-
-Course total 26.57
-```
-
 ## Features
 
 - **Grades:** new and changed grades, and new feedback, in every current course. Catches grades that Moodle itself never notifies you about (quizzes, manual items, quiz totals whose questions are hidden).
