@@ -7,16 +7,17 @@
  *
  * Routes
  *   (cron)                                   run a check
- *   POST /telegram                           Telegram commands (/grades, /courses, /check, /help)
+ *   POST /telegram                           Telegram commands (/grades, /deadlines, /courses, /check, /help)
  *   GET  /setup?key=RUN_KEY                  connect the Telegram commands to this worker
  *   GET  /check?key=RUN_KEY[&test=1]         run a check now [or send a test message]
  *   GET  /grades?key=RUN_KEY&course=CSAI203  send a course's grades (course=all for every course)
+ *   GET  /deadlines?key=RUN_KEY              send the upcoming deadlines
  *                                            add &debug=1 to see what the bot reads, without sending
  */
 
 import { coursesMessage, checkResultMessage, helpMessage, testMessage } from './messages.js';
 import { runCheck } from './check.js';
-import { gradesReport, resolveCourses } from './report.js';
+import { deadlinesReport, gradesReport, resolveCourses } from './report.js';
 import { parseCommand, sendOne, setupWebhook, webhookSecret } from './telegram.js';
 import { esc, sameSecret, truncate } from './text.js';
 
@@ -32,6 +33,10 @@ async function handleCommand(env, text) {
       case 'grades': {
         const r = await gradesReport(env, cmd.arg || 'all');
         if (!r.ok) await sendOne(env, `⚠️ ${esc(r.error)}`);
+        return;
+      }
+      case 'deadlines': {
+        await deadlinesReport(env);
         return;
       }
       case 'courses': {
@@ -88,12 +93,13 @@ export default {
 
     const key = (url.searchParams.get('key') || '').trim();
     const runKey = String(env.RUN_KEY || '').trim();
-    if (!['/check', '/grades', '/setup'].includes(path) || runKey.length < 16 || !sameSecret(key, runKey)) {
+    if (!['/check', '/grades', '/deadlines', '/setup'].includes(path) || runKey.length < 16 || !sameSecret(key, runKey)) {
       return notFound();
     }
 
     try {
       if (path === '/setup') return json({ ok: true, ...(await setupWebhook(env, url.origin)) });
+      if (path === '/deadlines') return json(await deadlinesReport(env));
       if (path === '/grades') {
         const r = await gradesReport(env, url.searchParams.get('course') || 'all', {
           debug: url.searchParams.get('debug') === '1',

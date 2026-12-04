@@ -11,6 +11,9 @@ export const LIMITS = {
   notificationsPerRun: 20,
   telegramMessagesPerRun: 5,
   telegramChars: 3800, // Telegram allows 4096
+  deadlineWindowDays: 120, // how far ahead the calendar is read
+  deadlineListDays: 30, // how far ahead /deadlines looks
+  timelineEvents: 50, // Moodle's maximum for the timeline call
 };
 
 const DEFAULT_IGNORE_ITEMS = 'attendance,حضور,غياب';
@@ -27,6 +30,17 @@ function flag(value, fallback) {
   return !/^(0|false|no|off)$/i.test(String(value).trim());
 }
 
+function validTimeZone(tz) {
+  const v = String(tz ?? '').trim();
+  if (!v) return '';
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: v });
+    return v;
+  } catch {
+    return '';
+  }
+}
+
 export function loadConfig(env) {
   const moodleUrl = String(env.MOODLE_URL || '').trim().replace(/\/+$/, '');
   return {
@@ -38,6 +52,14 @@ export function loadConfig(env) {
     watchGrades: flag(env.WATCH_GRADES, true),
     watchAnnouncements: flag(env.WATCH_ANNOUNCEMENTS, true),
     watchNotifications: flag(env.WATCH_NOTIFICATIONS, true),
+    watchDeadlines: flag(env.WATCH_DEADLINES, true),
+    // Reminders before each deadline, in hours, e.g. "24,2". Empty = no reminders.
+    remindBeforeHours: list(env.REMIND_BEFORE_HOURS, '24,2')
+      .map(Number)
+      .filter((h) => Number.isFinite(h) && h > 0)
+      .sort((a, b) => b - a),
+    // Dates in messages are shown in this time zone.
+    timeZone: validTimeZone(env.TIMEZONE) || 'Africa/Cairo',
   };
 }
 

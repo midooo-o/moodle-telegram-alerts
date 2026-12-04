@@ -3,6 +3,7 @@
 import { courseHeading, courseLabel } from './courses.js';
 import { baseUrl } from './moodle.js';
 import { itemName, percentOf, scoreText } from './grades.js';
+import { isDone as isDoneEvent } from './deadlines.js';
 import { GAP, cleanGrade, esc, lines, link, padEnd, padStart, stripHtml, truncate } from './text.js';
 
 function header(emoji, title, course) {
@@ -73,6 +74,7 @@ export function startupMessage(courses, summary) {
     GAP,
     summary.watchGrades ? `📊 Grades: <code>${summary.gradeItems}</code> items` : '',
     summary.watchAnnouncements ? `📢 Announcement forums: <code>${summary.newsForums}</code>` : '',
+    summary.watchDeadlines ? `📅 Upcoming deadlines: <code>${summary.deadlines}</code>` : '',
     summary.watchNotifications ? `🔔 Moodle notifications: ${summary.notifications ? 'on' : 'not available'}` : '',
     GAP,
     'I check Moodle regularly and message you only when something changes.',
@@ -105,11 +107,12 @@ export function helpMessage() {
   return lines(
     '🤖 <b>Moodle alerts</b>',
     GAP,
-    'I message you when a grade, announcement or Moodle notification appears.',
+    'I message you when a grade, deadline, announcement or Moodle notification changes, and remind you before deadlines.',
     GAP,
     '<b>Commands</b>',
     '/grades — grades for all your current courses',
     '/grades CSAI203 — grades for one course',
+    '/deadlines — upcoming deadlines (next 30 days)',
     '/courses — courses I am watching',
     '/check — check Moodle right now',
     '/help — this message',
@@ -173,4 +176,106 @@ export function gradeReportMessages(env, course, tracked, total) {
   );
   messages[messages.length - 1] = lines(messages[messages.length - 1], GAP, tail);
   return { messages, graded: graded.length, pending: pending.length };
+}
+
+// ───────────── Deadlines ─────────────
+
+function dateParts(t, tz) {
+  const d = new Date(t * 1000);
+  const day = new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' }).format(d);
+  const time = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
+  const hm = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+  const prevDay = new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short' }).format(
+    new Date(d.getTime() - 3600 * 1000),
+  );
+  return { day: day.replace(',', ''), time, midnight: hm === '00:00', prevDay: prevDay.replace(',', '') };
+}
+
+/** "Sat 5 Dec, 11:59 PM". Midnight gets a note, since Moodle's "12:00 AM" is the night before. */
+export function formatWhen(t, tz) {
+  const p = dateParts(t, tz);
+  return p.midnight ? `${p.day}, 12:00 AM (midnight, the night of ${p.prevDay})` : `${p.day}, ${p.time}`;
+}
+
+/** "in 3 hours", "in 2 days", "passed". */
+export function formatLeft(t, now) {
+  const s = t - now;
+  if (s <= 0) return 'passed';
+  const min = Math.round(s / 60);
+  if (min < 60) return `in ${min} min`;
+  const h = Math.round(s / 3600);
+  if (h < 48) return `in ${h} hour${h === 1 ? '' : 's'}`;
+  const d = Math.round(s / 86400);
+  return `in ${d} days`;
+}
+
+function kindLabel(ev) {
+  return { due: 'Due', close: 'Closes', open: 'Opens' }[ev.y] || 'Date';
+}
+
+function calendarLink(env, t) {
+  return link(`${baseUrl(env)}/calendar/view.php?view=day&time=${t}`, 'Open calendar →');
+}
+
+export function deadlineMessage(env, course, change, cfg, now) {
+  const { kind, ev, old } = change;
+  const tz = cfg.timeZone;
+  const urgent = ev.t - now <= 48 * 3600 && ev.t > now;
+  const title = {
+    new: 'New deadline',
+    moved: 'Deadline changed',
+    removed: 'Deadline removed',
+    reminder: `${kindLabel(ev)} ${formatLeft(ev.t, now)}`,
+  }[kind];
+  const emoji = { new: '📅', moved: '🔁', removed: '🗑️', reminder: '⏰' }[kind];
+  let body;
+  if (kind === 'moved') {
+    const later = ev.t > old.t;
+    const diffDays = Math.round(Math.abs(ev.t - old.t) / 86400);
+    const shift = diffDays >= 1 ? `${diffDays} day${diffDays === 1 ? '' : 's'} ${later ? 'later' : 'earlier'}` : later ? 'later' : 'earlier';
+    body = [
+      `Was <s>${esc(formatWhen(old.t, tz))}</s>`,
+      `Now <b>${esc(formatWhen(ev.t, tz))}</b>`,
+      `${later ? '⏩' : '⏪'} ${shift} · ${formatLeft(ev.t, now)}`,
+    ];
+  } else if (kind === 'removed') {
+    body = [`Was ${esc(formatWhen(ev.t, tz))}`, 'It was deleted or hidden on Moodle.'];
+  } else {
+    body = [`${kindLabel(ev)} <b>${esc(formatWhen(ev.t, tz))}</b>`, `${urgent ? '🔴 ' : ''}${formatLeft(ev.t, now)}`];
+  }
+  return lines(header(emoji, title, course), GAP, `<b>${esc(ev.n)}</b>`, body, GAP, kind === 'removed' ? '' : calendarLink(env, ev.t));
+}
+
+export function deadlinesOnMessage(upcoming) {
+  return lines(
+    '📅 <b>Deadline tracking is on</b>',
+    GAP,
+    `I am watching <code>${upcoming}</code> upcoming date${upcoming === 1 ? '' : 's'} in your Moodle calendar.`,
+    'You will hear about new, moved and removed deadlines, plus reminders before each one.',
+    GAP,
+    'Send /deadlines to see them.',
+  );
+}
+
+/** Upcoming deadlines grouped by day. `courseById` maps course id → course. */
+export function deadlinesListMessage(events, courseById, actionable, cfg, now) {
+  if (!events.length) return '📅 <b>Upcoming deadlines</b>\n\nNothing in the next 30 days. 🎉';
+  const tz = cfg.timeZone;
+  const out = ['📅 <b>Upcoming deadlines</b>'];
+  let lastDay = '';
+  for (const ev of events) {
+    const p = dateParts(ev.t, tz);
+    const day = p.midnight ? p.prevDay : p.day;
+    if (day !== lastDay) {
+      out.push('', `<b>${esc(day)}</b>`);
+      lastDay = day;
+    }
+    const c = courseById.get(ev.c);
+    const code = c ? `${esc(courseHeading(c).code)} · ` : '';
+    const time = p.midnight ? 'midnight' : p.time;
+    const mark = isDoneEvent(ev, actionable) ? ' ✅' : ev.t - now <= 48 * 3600 ? ' 🔴' : '';
+    out.push(`• <code>${esc(time)}</code>  ${code}${esc(ev.n)}${mark}`);
+  }
+  out.push('', actionable ? '<i>🔴 within 48 hours · ✅ already submitted</i>' : '<i>🔴 within 48 hours</i>');
+  return out.join('\n');
 }

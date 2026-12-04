@@ -120,7 +120,9 @@ test('real gradebook: upgrading is silent, then a regraded quiz gives exactly on
     JSON.stringify({ v: 1, initialized: true, trackingVersion: 3, userid: 42, grades: { 7: { 34685: { g: '11.50', f: '' } } }, forums: {}, discussions: {}, notifInit: true, notifMax: 0 }),
   );
   assert.equal((await check(env)).body.alerts, 0);
-  assert.equal(s.sent.length, 0);
+  assert.equal(s.sent.length, 1); // only the one-time "deadline tracking is on" note
+  assert.match(s.sent[0], /Deadline tracking is on/);
+  s.clear();
 
   const items = s.data.items[7];
   Object.assign(items[0], { gradeformatted: '5.00', graderaw: 5 }); // Quiz 1 total

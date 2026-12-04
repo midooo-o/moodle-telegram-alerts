@@ -43,7 +43,7 @@ test('/setup connects the webhook with a secret and registers the command menu',
   assert.equal(hook.secret_token, await webhookSecret(env));
   assert.match(hook.secret_token, /^[a-f0-9]{64}$/);
   const cmds = s.telegramCalls.find((c) => c.method === 'setMyCommands').body.commands.map((c) => c.command);
-  assert.deepEqual(cmds, ['grades', 'courses', 'check', 'help']);
+  assert.deepEqual(cmds, ['grades', 'deadlines', 'courses', 'check', 'help']);
 });
 
 test('Telegram commands: /grades, /grades CODE, /courses, /check, /help', async () => {
@@ -56,6 +56,8 @@ test('Telegram commands: /grades, /grades CODE, /courses, /check, /help', async 
   assert.match(s.sent.at(-1), /Quiz 1 +9\.00\/10 +90%/);
   await telegramUpdate(env, '/grades XYZ999');
   assert.match(s.sent.at(-1), /No current course matches/);
+  await telegramUpdate(env, '/deadlines');
+  assert.match(s.sent.at(-1), /Upcoming deadlines/);
   await telegramUpdate(env, '/courses');
   assert.match(s.sent.at(-1), /Courses I am watching[\s\S]*CSAI203/);
   await telegramUpdate(env, '/check');

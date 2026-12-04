@@ -66,6 +66,8 @@ export function fakeServers(data = {}) {
     forums: [],
     discussions: {},
     notifications: [],
+    events: [],
+    done: [],
     ...data,
   };
 
@@ -100,6 +102,16 @@ export function fakeServers(data = {}) {
         return J({ discussions: d.discussions[p.get('forumid')] || [] });
       case 'message_popup_get_popup_notifications':
         return J({ notifications: d.notifications });
+      case 'core_calendar_get_calendar_events': {
+        const from = Number(p.get('options[timestart]'));
+        const to = Number(p.get('options[timeend]'));
+        return J({ events: (d.events || []).filter((e) => e.timestart >= from && e.timestart <= to), warnings: [] });
+      }
+      case 'core_calendar_get_action_events_by_timesort': {
+        // d.done: ids of events the student already completed (they drop off the timeline)
+        const done = new Set(d.done || []);
+        return J({ events: (d.events || []).filter((e) => !done.has(e.id)).map((e) => ({ id: e.id })) });
+      }
       default:
         throw new Error(`unexpected Moodle function ${fn}`);
     }

@@ -67,6 +67,7 @@ export async function webhookSecret(env) {
 
 export const COMMANDS = [
   { command: 'grades', description: 'Grades for all courses, or /grades CSAI203' },
+  { command: 'deadlines', description: 'Upcoming deadlines' },
   { command: 'courses', description: 'Courses being watched' },
   { command: 'check', description: 'Check Moodle now' },
   { command: 'help', description: 'What this bot does' },

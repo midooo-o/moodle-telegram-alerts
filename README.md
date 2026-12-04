@@ -2,7 +2,7 @@
 
 [العربية](README.ar.md)
 
-Get a Telegram message the moment something changes on Moodle: a new grade, a regraded quiz, teacher feedback, a course announcement or a Moodle notification. Ask the bot for your grades any time with `/grades`.
+Get a Telegram message the moment something changes on Moodle: a new grade, a regraded quiz, teacher feedback, a new or moved deadline, a course announcement or a Moodle notification. Get reminded before deadlines, and ask the bot for your grades or deadlines any time.
 
 It runs on your own free Cloudflare account, around the clock, so your laptop can be off. It only **reads** from Moodle and never submits, edits or sends anything there.
 
@@ -19,19 +19,31 @@ Phase-2 Submission
 Open grades →
 ```
 
+```
+🔁 Deadline changed · CSAI203
+Introduction to Software Engineering
+
+Phase-4 Submission is due
+Was Sat 5 Dec, 11:59 PM
+Now Mon 7 Dec, 11:59 PM
+⏩ 2 days later · in 4 days
+```
+
+
 ## Features
 
 - **Grades:** new and changed grades, and new feedback, in every current course. Catches grades that Moodle itself never notifies you about (quizzes, manual items, quiz totals whose questions are hidden).
+- **Deadlines:** reads your Moodle calendar itself, so you hear about new, postponed, moved-earlier and removed deadlines even when nobody announces them. Reminders 24 hours and 2 hours before each one, skipped for work you already submitted. Moodle's "12:00 AM" midnight deadlines are spelled out so you don't miss them by a day.
 - **Announcements:** new posts and replies in each course's announcements forum.
 - **Moodle notifications:** anything else Moodle notifies you about.
-- **Commands:** `/grades`, `/grades CSAI203`, `/courses`, `/check`, `/help`.
+- **Commands:** `/grades`, `/grades CSAI203`, `/deadlines`, `/courses`, `/check`, `/help`.
 - **Quiet:** messages you only when something changes. Attendance is ignored by default.
 - **Private:** each student runs their own copy. Your token stays in your own Cloudflare account; nobody else can see your grades.
 - **Free:** fits comfortably in Cloudflare's free plan.
 
 ## How it works
 
-Every 15 minutes, Cloudflare runs the bot. It asks Moodle for your grades, announcements and notifications (the same way the Moodle app does), compares them with what it saw last time, and sends you a Telegram message for anything new. The last snapshot is kept in Cloudflare KV storage in your account.
+Every 15 minutes, Cloudflare runs the bot. It asks Moodle for your grades, calendar, announcements and notifications (the same way the Moodle app does), compares them with what it saw last time, and sends you a Telegram message for anything new. The last snapshot is kept in Cloudflare KV storage in your account.
 
 ## Before you start
 
@@ -177,6 +189,7 @@ Done. Send `/grades` to your bot to try it.
 |---|---|
 | `/grades` | Grades for all your current courses |
 | `/grades CSAI203` | Grades for one course (code or part of its name) |
+| `/deadlines` | Upcoming deadlines for the next 30 days (🔴 within 48 hours, ✅ already submitted) |
 | `/courses` | The courses being watched |
 | `/check` | Check Moodle right now |
 | `/help` | Show the commands |
@@ -195,6 +208,9 @@ Edit the `[vars]` section of `wrangler.toml`, then run `npx wrangler deploy`.
 | `WATCH_GRADES` | `true` | Watch grades |
 | `WATCH_ANNOUNCEMENTS` | `true` | Watch announcement forums |
 | `WATCH_NOTIFICATIONS` | `true` | Watch Moodle notifications |
+| `WATCH_DEADLINES` | `true` | Watch the Moodle calendar for deadlines |
+| `REMIND_BEFORE_HOURS` | `24,2` | Reminders before each deadline, in hours. Empty = none |
+| `TIMEZONE` | `Africa/Cairo` | Time zone for dates in messages |
 
 The schedule is `crons` under `[triggers]` (default every 15 minutes).
 
@@ -205,7 +221,7 @@ Download the new version, keep your `wrangler.toml` (it holds your storage id an
 npm install
 npx wrangler deploy
 ```
-Your saved grades carry over; you will not get old grades again.
+Your saved grades carry over; you will not get old grades again. If a new version adds commands, open the `/setup` link once more to update the command menu.
 
 ## Troubleshooting
 

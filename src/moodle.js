@@ -13,6 +13,8 @@ export const READ_ONLY_FUNCTIONS = new Set([
   'mod_forum_get_forum_discussions',
   'mod_forum_get_forum_discussions_paginated',
   'message_popup_get_popup_notifications',
+  'core_calendar_get_calendar_events',
+  'core_calendar_get_action_events_by_timesort',
 ]);
 
 export class MoodleError extends Error {

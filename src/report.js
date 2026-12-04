@@ -3,7 +3,9 @@
 import { loadConfig } from './config.js';
 import { courseCode, courseLabel, currentCourses, findCourse } from './courses.js';
 import { courseTotal, fetchGradebookLayout, itemName, loadLayout, selectGradeItems } from './grades.js';
-import { gradeReportMessages } from './messages.js';
+import { deadlinesListMessage, gradeReportMessages } from './messages.js';
+import { LIMITS } from './config.js';
+import { fetchActionable, fetchEvents } from './deadlines.js';
 import { enrolledCourses, gradeItems, siteUserId } from './moodle.js';
 import { GAP, cleanGrade, esc, lines, normCode, stripHtml, truncate } from './text.js';
 import { sendOne } from './telegram.js';
@@ -71,4 +73,19 @@ export async function gradesReport(env, query, { debug = false } = {}) {
     summary.push({ course: courseCode(course), graded: r.graded, pending: r.pending });
   }
   return { ok: true, sentToTelegram: !debug, courses: summary };
+}
+
+/** Sends the upcoming deadlines (next 30 days) to Telegram. */
+export async function deadlinesReport(env) {
+  const { cfg, courses } = await resolveCourses(env, 'all');
+  const now = Math.floor(Date.now() / 1000);
+  const to = now + LIMITS.deadlineListDays * 86400;
+  const events = (await fetchEvents(env, courses, cfg, now, to))
+    .map((e) => ({ id: e.id, t: Number(e.timestart), n: stripHtml(e.name || 'Deadline'), c: e.courseid || 0, m: e.modulename || '', y: e.eventtype || '' }))
+    .filter((e) => e.t > now)
+    .sort((a, b) => a.t - b.t);
+  const actionable = events.length ? await fetchActionable(env, now, to) : null;
+  const courseById = new Map(courses.map((c) => [c.id, c]));
+  await sendOne(env, deadlinesListMessage(events, courseById, actionable, cfg, now));
+  return { ok: true, sentToTelegram: true, deadlines: events.length };
 }

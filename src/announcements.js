@@ -77,7 +77,7 @@ export async function checkAnnouncements(env, state, courses, { first, now }) {
 }
 
 /** New Moodle notifications (graded work, reminders, forum posts outside news forums…). */
-export async function checkNotifications(env, state, userid, { first }) {
+export async function checkNotifications(env, state, userid, { first, skipDueSoon = false }) {
   const alerts = [];
   let available = false;
   try {
@@ -91,6 +91,8 @@ export async function checkNotifications(env, state, userid, { first }) {
     available = true;
     if (state.notifInit && !first) {
       for (const n of list.filter((n) => n.id > state.notifMax).sort((a, b) => a.id - b.id)) {
+        // Moodle's own "due soon" notices repeat the deadline reminders; "overdue" ones are kept.
+        if (skipDueSoon && /due_soon|due_digest/i.test(String(n.eventtype || ''))) continue;
         if (n.component === 'mod_forum') {
           const m = /[?&]d=(\d+)/.exec(n.contexturl || '');
           if (m && state.discussions[m[1]] !== undefined) continue; // already covered by the announcements check

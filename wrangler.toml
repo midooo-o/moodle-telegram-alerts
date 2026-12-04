@@ -28,6 +28,13 @@ IGNORE_COURSES = ""
 WATCH_GRADES = "true"
 WATCH_ANNOUNCEMENTS = "true"
 WATCH_NOTIFICATIONS = "true"
+WATCH_DEADLINES = "true"
+
+# Reminders before each deadline, in hours (comma separated). Empty = no reminders.
+REMIND_BEFORE_HOURS = "24,2"
+
+# Time zone for dates in messages.
+TIMEZONE = "Africa/Cairo"
 
 # Secrets — never put these in this file. Set each one with: npx wrangler secret put <NAME>
 #   MOODLE_TOKEN        your Moodle mobile app token
